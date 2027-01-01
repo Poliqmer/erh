@@ -17,11 +17,11 @@ jobs:
         run: sh test.sh
       - name: Budowanie
         run: gradle build --stacktrace
-      - name: Zawartosc JAR-a
+      - name: Wersjonowanie JAR-a
         run: |
-          cp build/libs/NetherScout-1.0.0.jar NetherScout.jar
-          unzip -l NetherScout.jar
+          cp build/libs/NetherScout-1.0.1.jar NetherScout-v1.0.1-build018.jar
+          unzip -l NetherScout-v1.0.1-build018.jar
       - uses: actions/upload-artifact@v4
         with:
-          name: NetherScout
-          path: NetherScout.jar
+          name: NetherScout-v1.0.1-build018
+          path: NetherScout-v1.0.1-build018.jar
