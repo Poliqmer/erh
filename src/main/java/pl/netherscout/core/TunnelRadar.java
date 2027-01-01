@@ -6,7 +6,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexRendering;
 
@@ -41,7 +41,7 @@ public final class TunnelRadar {
         Set<BlockPos> found = new HashSet<>();
         int radius = 16;
         int minY = Math.max(client.world.getBottomY() + 1, origin.getY() - 10);
-        int maxY = Math.min(client.world.getTopY() - 3, origin.getY() + 10);
+        int maxY = Math.min(client.world.getBottomY() + client.world.getHeight() - 3, origin.getY() + 10);
 
         for (int y = minY; y <= maxY; y++) {
             for (int x = origin.getX() - radius; x <= origin.getX() + radius; x++) {
@@ -104,9 +104,9 @@ public final class TunnelRadar {
         if (!enabled || client.world == null || client.player == null || walls.isEmpty()) return;
         if (context.matrices() == null || context.consumers() == null) return;
 
-        var camera = client.gameRenderer.getCamera().getPos();
+        var camera = client.gameRenderer.getCamera().getCameraPos();
         MatrixStack matrices = context.matrices();
-        VertexConsumer lines = context.consumers().getBuffer(RenderLayer.getLines());
+        VertexConsumer lines = context.consumers().getBuffer(RenderLayers.lines());
         matrices.push();
         matrices.translate(-camera.x, -camera.y, -camera.z);
         for (BlockPos pos : walls) {
