@@ -3,6 +3,7 @@ package net.minecraft.client.render;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import net.minecraft.util.Identifier;
+import net.minecraft.client.gl.RenderPipelines;
 
 import java.util.Optional;
 
@@ -42,7 +43,7 @@ public final class NetherScoutSeeThroughLayer {
         RenderPipeline pipeline = RenderPipeline.builder(lines)
                 .withLocation(Identifier.of("netherscout", "pipeline/radar_lines_see_through"))
                 .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-                .withWriteDepth(false)
+                .withDepthWrite(false)
                 .build();
 
         RenderSetup setup = RenderSetup.builder(pipeline)
