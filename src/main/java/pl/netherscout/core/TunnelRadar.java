@@ -165,7 +165,6 @@ public final class TunnelRadar {
         MinecraftClient client = MinecraftClient.getInstance();
         if (!enabled || client.world == null || client.player == null) return;
 
-        Vec3d cameraPos = client.gameRenderer.getCamera().getCameraPos();
 
         // The 1.21.11 gizmo API exposes ignoreOcclusion(), which explicitly disables
         // occlusion for these debug primitives instead of relying on a custom layer.
@@ -181,8 +180,9 @@ public final class TunnelRadar {
                 if (target == client.player || !target.isAlive() || target.isSpectator()) continue;
                 if (client.player.squaredDistanceTo(target) > PLAYER_TRACER_RANGE_SQUARED) continue;
 
+                Vec3d localCenter = client.player.getEntityPos().add(0.0, client.player.getHeight() * 0.5, 0.0);
                 Vec3d targetCenter = target.getEntityPos().add(0.0, target.getHeight() * 0.5, 0.0);
-                GizmoDrawing.line(cameraPos, targetCenter, 0xFF35D9FF, 2.0f)
+                GizmoDrawing.line(localCenter, targetCenter, 0xFFFF2020, 4.0f)
                         .ignoreOcclusion()
                         .withLifespan(1);
             }
