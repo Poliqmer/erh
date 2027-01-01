@@ -65,7 +65,7 @@ public final class ErrorTrap {
                 else if (++waitTicks > 30) finish(client);
             }
             case PICK_UP_WATER -> {
-                client.player.getInventory().setSelectedSlot(waterHotbar);
+                selectServerSlot(client, waterHotbar);
                 BlockHitResult waterHit = new BlockHitResult(Vec3d.ofCenter(targetPos).add(0.0, 0.5, 0.0), Direction.UP, targetPos, false);
                 client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, waterHit);
                 client.player.swingHand(Hand.MAIN_HAND);
