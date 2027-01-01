@@ -1,6 +1,7 @@
 name: build
 on: [push, workflow_dispatch]
 
+# Build the client mod and publish the JAR artifact on every branch update.
 jobs:
   build:
     runs-on: ubuntu-24.04
