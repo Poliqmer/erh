@@ -6,6 +6,7 @@ import net.minecraft.fluid.Fluids;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
@@ -53,7 +54,7 @@ public final class ErrorTrap {
 
         switch (phase) {
             case PLACE_WATER -> {
-                client.player.getInventory().setSelectedSlot(waterHotbar);
+                selectServerSlot(client, waterHotbar);
                 client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, clickedFace);
                 client.player.swingHand(Hand.MAIN_HAND);
                 waitTicks = 0;
@@ -65,7 +66,7 @@ public final class ErrorTrap {
             }
             case PICK_UP_WATER -> {
                 client.player.getInventory().setSelectedSlot(waterHotbar);
-                BlockHitResult waterHit = new BlockHitResult(Vec3d.ofCenter(targetPos), Direction.UP, targetPos, false);
+                BlockHitResult waterHit = new BlockHitResult(Vec3d.ofCenter(targetPos).add(0.0, 0.5, 0.0), Direction.UP, targetPos, false);
                 client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, waterHit);
                 client.player.swingHand(Hand.MAIN_HAND);
                 waitTicks = 0;
@@ -77,7 +78,7 @@ public final class ErrorTrap {
             }
             case PLACE_COBWEB -> {
                 if (client.world.getBlockState(targetPos).isAir()) {
-                    client.player.getInventory().setSelectedSlot(webHotbar);
+                    selectServerSlot(client, webHotbar);
                     client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, clickedFace);
                     client.player.swingHand(Hand.MAIN_HAND);
                 }
@@ -124,6 +125,13 @@ public final class ErrorTrap {
         return -1;
     }
 
+    /** Changes the server-side selected hotbar slot without changing the locally rendered held item. */
+    private static void selectServerSlot(MinecraftClient client, int slot) {
+        if (client.getNetworkHandler() != null) {
+            client.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(slot));
+        }
+    }
+
     private static void swap(MinecraftClient client, int inventorySlot, int hotbarButton) {
         client.interactionManager.clickSlot(client.player.playerScreenHandler.syncId,
                 inventorySlot, hotbarButton, SlotActionType.SWAP, client.player);
@@ -133,7 +141,7 @@ public final class ErrorTrap {
         if (client.player != null && client.interactionManager != null) {
             if (webMoved) swap(client, webSource, webHotbar);
             if (waterMoved) swap(client, waterSource, waterHotbar);
-            client.player.getInventory().setSelectedSlot(originalSelected);
+            selectServerSlot(client, originalSelected);
         }
         reset();
     }
