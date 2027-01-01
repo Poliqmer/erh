@@ -12,6 +12,7 @@ import pl.netherscout.bot.BotManager;
 import pl.netherscout.config.ConfigManager;
 import pl.netherscout.core.TunnelRadar;
 import pl.netherscout.core.FastPlace;
+import pl.netherscout.core.ErrorTrap;
 import pl.netherscout.gui.ScoutScreen;
 import pl.netherscout.gui.FeatureScreen;
 
@@ -19,6 +20,7 @@ public final class NetherScoutClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         BotManager manager = new BotManager(new ConfigManager());
+        ErrorTrap.register();
         KeyBinding open = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.netherscout.panel",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
         KeyBinding radar = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.netherscout.tunnel_radar",
@@ -27,6 +29,7 @@ public final class NetherScoutClient implements ClientModInitializer {
             while (radar.wasPressed()) TunnelRadar.toggle();
             TunnelRadar.tick(client);
             FastPlace.tick(client);
+            ErrorTrap.tick(client);
             while (open.wasPressed()) {
                 client.setScreen(new FeatureScreen(manager));
             }
