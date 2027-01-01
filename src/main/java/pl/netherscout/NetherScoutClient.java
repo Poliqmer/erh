@@ -28,7 +28,7 @@ public final class NetherScoutClient implements ClientModInitializer {
                 client.setScreen(new ScoutScreen(manager));
             }
         });
-        WorldRenderEvents.BEFORE_DEBUG_RENDER.register(TunnelRadar::render);
+        WorldRenderEvents.END_MAIN.register(TunnelRadar::render);
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> manager.shutdown());
     }
 }
