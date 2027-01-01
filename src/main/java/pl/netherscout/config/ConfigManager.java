@@ -27,6 +27,7 @@ public final class ConfigManager {
         public volatile int radius = 200;
         /** Preferowana wysokość chodzenia, 0 = dowolna. */
         public volatile int preferredY = 0;
+        public volatile boolean autoWalk = true;
         public volatile boolean autoEat = true;
         public volatile int hungerThreshold = 14;
         public volatile String kitCommand = "kit gracz";
