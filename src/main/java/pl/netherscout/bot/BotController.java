@@ -37,7 +37,7 @@ final class BotController {
         if (!patrol.hasCenter()) {
             patrol.setCenter(physics.x, physics.z, bot.index, bot.settings().radius);
         }
-        if (bot.food.busy() || !bot.patrolling) {
+        if (!bot.settings().autoWalk || bot.food.busy() || !bot.patrolling) {
             walker.stop();
         } else if (walker.idle() && physics.onGround && --replanDelay <= 0) {
             plan(world);
@@ -59,7 +59,6 @@ final class BotController {
         int x = (int) Math.floor(physics.x), z = (int) Math.floor(physics.z);
         int y = (int) Math.floor(physics.y + 0.01);
         Pathfinder.Node start = Pathfinder.standable(world, x, y, z);
-        // bot stojący na krawędzi może mieć środek poza blokiem podparcia
         for (int dx = -1; start == null && dx <= 1; dx++) {
             for (int dz = -1; start == null && dz <= 1; dz++) {
                 start = Pathfinder.standable(world, x + dx, y, z + dz);
