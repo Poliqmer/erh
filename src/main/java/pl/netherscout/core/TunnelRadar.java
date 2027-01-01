@@ -180,8 +180,13 @@ public final class TunnelRadar {
                 if (target == client.player || !target.isAlive() || target.isSpectator()) continue;
                 if (client.player.squaredDistanceTo(target) > PLAYER_TRACER_RANGE_SQUARED) continue;
 
-                Vec3d localCenter = client.player.getEntityPos().add(0.0, client.player.getHeight() * 0.5, 0.0);
-                Vec3d targetCenter = target.getEntityPos().add(0.0, target.getHeight() * 0.5, 0.0);
+                // Interpolate both endpoints using the render tick progress. Reading raw entity
+                // positions makes the line jump once per game tick, especially while jumping.
+                float tickDelta = context.tickCounter().getTickProgress(false);
+                Vec3d localCenter = client.player.getLerpedPos(tickDelta)
+                        .add(0.0, client.player.getHeight() * 0.5, 0.0);
+                Vec3d targetCenter = target.getLerpedPos(tickDelta)
+                        .add(0.0, target.getHeight() * 0.5, 0.0);
                 GizmoDrawing.line(localCenter, targetCenter, 0xFFFF2020, 4.0f)
                         .ignoreOcclusion()
                         .withLifespan(1);
