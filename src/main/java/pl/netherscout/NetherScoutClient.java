@@ -19,7 +19,7 @@ public final class NetherScoutClient implements ClientModInitializer {
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (open.wasPressed()) {
-                if (client.currentScreen == null) client.setScreen(new ScoutScreen(manager));
+                client.setScreen(new ScoutScreen(manager));
             }
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> manager.shutdown());
