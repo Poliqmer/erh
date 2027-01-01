@@ -9,13 +9,14 @@ import pl.netherscout.bot.BotClient;
 import pl.netherscout.bot.BotManager;
 import pl.netherscout.config.ConfigManager;
 import pl.netherscout.core.TunnelRadar;
+import pl.netherscout.core.FastPlace;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
 
 /** Główny panel NetherScout. */
 public final class ScoutScreen extends Screen {
-    private static final int TOP = 126;
+    private static final int TOP = 158;
     private final BotManager manager;
     private final List<Skin> skins = new ArrayList<>();
     private long openedAt;
@@ -50,6 +51,16 @@ public final class ScoutScreen extends Screen {
             s.autoEat = !s.autoEat; manager.config.save(); rebuildButtons();
         });
         button(l + 418, 94, 104, "MAPA", b -> client.setScreen(new MapScreen(manager, this)));
+
+        button(l, 122, 166, "TUNELE: " + onOff(TunnelRadar.tunnelsEnabled()), b -> {
+            TunnelRadar.setTunnelsEnabled(!TunnelRadar.tunnelsEnabled()); rebuildButtons();
+        });
+        button(l + 174, 122, 166, "TRACERY: " + onOff(TunnelRadar.tracersEnabled()), b -> {
+            TunnelRadar.setTracersEnabled(!TunnelRadar.tracersEnabled()); rebuildButtons();
+        });
+        button(l + 348, 122, 174, "FASTPLACE: " + onOff(FastPlace.enabled()), b -> {
+            FastPlace.setEnabled(!FastPlace.enabled()); rebuildButtons();
+        });
 
         for (BotClient bot : manager.bots()) {
             int y = TOP + bot.index * 31;
@@ -109,10 +120,10 @@ public final class ScoutScreen extends Screen {
         ctx.drawCenteredTextWithShadow(textRenderer, "BOT CONTROL CENTER  /  6 UNITS", width / 2, 31, 0xFF9FB2C8);
         label(ctx, "SERWER", l, 40); label(ctx, "PROMIEŃ", l + 238, 40); label(ctx, "WYS. Y", l + 350, 40);
         label(ctx, "KOMENDA KIT", l, 69); label(ctx, "JEDZ PRZY", l + 238, 69); label(ctx, "PO WEJŚCIU", l + 350, 69);
-        ctx.drawTextWithShadow(textRenderer, "BOT", l + 17, 119, 0xFF7F94AA);
-        ctx.drawTextWithShadow(textRenderer, "STATUS", l + 112, 119, 0xFF7F94AA);
-        ctx.drawTextWithShadow(textRenderer, "ZDROWIE / GŁÓD", l + 190, 119, 0xFF7F94AA);
-        ctx.drawTextWithShadow(textRenderer, "AKCJE", l + 390, 119, 0xFF7F94AA);
+        ctx.drawTextWithShadow(textRenderer, "BOT", l + 17, 151, 0xFF7F94AA);
+        ctx.drawTextWithShadow(textRenderer, "STATUS", l + 112, 151, 0xFF7F94AA);
+        ctx.drawTextWithShadow(textRenderer, "ZDROWIE / GŁÓD", l + 190, 151, 0xFF7F94AA);
+        ctx.drawTextWithShadow(textRenderer, "AKCJE", l + 390, 151, 0xFF7F94AA);
         for (BotClient bot : manager.bots()) {
             int y = TOP + bot.index * 31;
             int color = switch (bot.status()) {
