@@ -70,6 +70,12 @@ public final class BotClient {
     public String dimension() { return dimension; }
     public boolean patrolling() { return patrolling; }
 
+    public void manualInput(float forward, float strafe, boolean jump, boolean sprint) {
+        controller.setManualInput(forward, strafe, jump, sprint);
+    }
+
+    public void manualLook(float yaw) { controller.setManualYaw(yaw); }
+
     public List<String> console() {
         synchronized (console) {
             return new ArrayList<>(console);
