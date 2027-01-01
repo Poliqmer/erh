@@ -5,6 +5,7 @@ public final class PatrolManager {
     private double centerX, centerZ;
     private boolean hasCenter;
     private int step;
+    private int direction = 1;
 
     public void reset() {
         hasCenter = false;
@@ -15,12 +16,14 @@ public final class PatrolManager {
         return hasCenter;
     }
 
-    /** Start na okręgu od strony odpowiadającej numerowi bota, by boty się rozeszły. */
+    /** Boty startują w różnych punktach i naprzemiennie patrolują w przeciwnych kierunkach. */
     public void setCenter(double x, double z, int botIndex, int radius) {
         centerX = x;
         centerZ = z;
         hasCenter = true;
-        step = botIndex * steps(radius) / 6;
+        int count = steps(radius);
+        step = botIndex * count / 6;
+        direction = (botIndex % 2 == 0) ? 1 : -1;
     }
 
     private static int steps(int radius) {
@@ -28,7 +31,8 @@ public final class PatrolManager {
     }
 
     public int[] target(int radius) {
-        double angle = 2 * Math.PI * (step % steps(radius)) / steps(radius);
+        int count = steps(radius);
+        double angle = 2 * Math.PI * Math.floorMod(step, count) / count;
         return new int[] {
             (int) Math.floor(centerX + radius * Math.cos(angle)),
             (int) Math.floor(centerZ + radius * Math.sin(angle))
@@ -36,6 +40,6 @@ public final class PatrolManager {
     }
 
     public void advance() {
-        step++;
+        step += direction;
     }
 }
