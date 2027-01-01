@@ -15,7 +15,6 @@ import net.minecraft.util.math.Vec3d;
 public final class ErrorTrap {
     private enum Phase { IDLE, PLACE_WATER, WAIT_WATER, PICK_UP_WATER, WAIT_EMPTY, PLACE_COBWEB }
     private static boolean enabled;
-    private static boolean useWasDown;
     private static Phase phase = Phase.IDLE;
     private static BlockHitResult clickedFace;
     private static BlockPos targetPos;
@@ -37,15 +36,15 @@ public final class ErrorTrap {
         if (!enabled || client.player == null || client.world == null || client.interactionManager == null
                 || client.currentScreen != null) {
             if (phase != Phase.IDLE) reset();
-            useWasDown = false;
             return;
         }
 
-        boolean useDown = client.options.useKey.isPressed();
-        if (phase == Phase.IDLE && useDown && !useWasDown && client.crosshairTarget instanceof BlockHitResult hit) {
+        // Consume the actual queued right-click press. This works with any held item,
+        // including swords, instead of depending on the held-use state after vanilla input handling.
+        boolean usePressed = client.options.useKey.wasPressed();
+        if (phase == Phase.IDLE && usePressed && client.crosshairTarget instanceof BlockHitResult hit) {
             begin(client, hit);
         }
-        useWasDown = useDown;
 
         switch (phase) {
             case PLACE_WATER -> {
