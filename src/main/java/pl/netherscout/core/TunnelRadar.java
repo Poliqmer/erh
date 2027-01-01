@@ -2,23 +2,27 @@ package pl.netherscout.core;
 
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.render.DrawStyle;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.client.render.NetherScoutSeeThroughLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexRendering;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.debug.gizmo.GizmoDrawing;
 
 import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Detects regular horizontal and descending 1x2 tunnels in client-loaded chunks.
+ * Detects regular horizontal, descending and vertical passages in client-loaded chunks.
+ * Renders through-wall outlines and player tracers through Minecraft's gizmo collector.
  */
 public final class TunnelRadar {
     private static boolean enabled = false;
     private static int ticks;
     private static Set<BlockPos> walls = Set.of();
+
+    private static final int SCAN_RADIUS = 16;
+    private static final double PLAYER_TRACER_RANGE_SQUARED = 256.0 * 256.0;
+    private static final DrawStyle TUNNEL_STYLE = DrawStyle.stroked(0xFFFF20E8, 2.5f);
 
     private TunnelRadar() {}
 
@@ -37,14 +41,13 @@ public final class TunnelRadar {
 
         BlockPos origin = client.player.getBlockPos();
         Set<BlockPos> found = new HashSet<>();
-        int radius = 16;
         int minY = Math.max(client.world.getBottomY() + 2, origin.getY() - 16);
         int maxY = Math.min(client.world.getBottomY() + client.world.getHeight() - 3, origin.getY() + 10);
 
         for (int y = minY; y <= maxY; y++) {
-            for (int x = origin.getX() - radius; x <= origin.getX() + radius; x++) {
-                for (int z = origin.getZ() - radius; z <= origin.getZ() + radius; z++) {
-                    if (Math.abs(x - origin.getX()) + Math.abs(z - origin.getZ()) > radius * 1.5) continue;
+            for (int x = origin.getX() - SCAN_RADIUS; x <= origin.getX() + SCAN_RADIUS; x++) {
+                for (int z = origin.getZ() - SCAN_RADIUS; z <= origin.getZ() + SCAN_RADIUS; z++) {
+                    if (Math.abs(x - origin.getX()) + Math.abs(z - origin.getZ()) > SCAN_RADIUS * 1.5) continue;
                     if (!air(client, x, y, z) || !air(client, x, y + 1, z)) continue;
 
                     if (straightTunnel(client, x, y, z, 1, 0)) {
@@ -54,7 +57,6 @@ public final class TunnelRadar {
                         addStraightWalls(client, found, x, y, z, 0, 1);
                     }
 
-                    // Stair-like tunnels descending one block per horizontal step.
                     if (descendingTunnel(client, x, y, z, 1, 0)) {
                         addDescendingWalls(client, found, x, y, z, 1, 0);
                     }
@@ -68,7 +70,6 @@ public final class TunnelRadar {
                         addDescendingWalls(client, found, x, y, z, 0, -1);
                     }
 
-                    // Vertical shafts are also treated as downward passages.
                     if (verticalShaft(client, x, y, z)) {
                         addShaftWalls(client, found, x, y, z);
                     }
@@ -162,23 +163,29 @@ public final class TunnelRadar {
 
     public static void render(WorldRenderContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (!enabled || client.world == null || client.player == null || walls.isEmpty()) return;
-        if (context.matrices() == null || context.consumers() == null) return;
+        if (!enabled || client.world == null || client.player == null) return;
 
-        var camera = client.gameRenderer.getCamera().getCameraPos();
-        MatrixStack matrices = context.matrices();
-        // Translucent debug lines are used so the radar marks remain conspicuous
-        // when they overlap other translucent world geometry.
-        VertexConsumer lines = context.consumers().getBuffer(NetherScoutSeeThroughLayer.get());
-        matrices.push();
-        matrices.translate(-camera.x, -camera.y, -camera.z);
-        for (BlockPos pos : walls) {
-            // Bright outer magenta stroke plus a narrower near-white core.
-            VertexRendering.drawOutline(matrices, lines, VoxelShapes.fullCube(),
-                    pos.getX(), pos.getY(), pos.getZ(), 0xFFFF20E8, 4.0f);
-            VertexRendering.drawOutline(matrices, lines, VoxelShapes.fullCube(),
-                    pos.getX(), pos.getY(), pos.getZ(), 0xFFFFFFFF, 2.0f);
+        Vec3d cameraPos = client.gameRenderer.getCamera().getCameraPos();
+
+        // The 1.21.11 gizmo API exposes ignoreOcclusion(), which explicitly disables
+        // occlusion for these debug primitives instead of relying on a custom layer.
+        try (var ignored = client.worldRenderer.startDrawingGizmos()) {
+            for (BlockPos pos : walls) {
+                GizmoDrawing.box(pos, TUNNEL_STYLE)
+                        .ignoreOcclusion()
+                        .withLifespan(1);
+            }
+
+            // Only entities already tracked by the client are available here.
+            for (PlayerEntity target : client.world.getPlayers()) {
+                if (target == client.player || !target.isAlive() || target.isSpectator()) continue;
+                if (client.player.squaredDistanceTo(target) > PLAYER_TRACER_RANGE_SQUARED) continue;
+
+                Vec3d targetCenter = target.getPos().add(0.0, target.getHeight() * 0.5, 0.0);
+                GizmoDrawing.line(cameraPos, targetCenter, 0xFF35D9FF, 2.0f)
+                        .ignoreOcclusion()
+                        .withLifespan(1);
+            }
         }
-        matrices.pop();
     }
 }
