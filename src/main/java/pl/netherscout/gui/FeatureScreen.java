@@ -45,7 +45,11 @@ public final class FeatureScreen extends Screen {
             FastPlace.setEnabled(!FastPlace.enabled());
             refresh();
         });
-        addToggle(left, height / 2 + 36, "ERROR", ErrorTrap.enabled(), b -> {\n            ErrorTrap.setEnabled(!ErrorTrap.enabled());\n            refresh();\n        });\n        addDrawableChild(ButtonWidget.builder(Text.literal("BOT CONTROL PANEL"), b ->
+        addToggle(left, height / 2 + 36, "ERROR", ErrorTrap.enabled(), b -> {
+            ErrorTrap.setEnabled(!ErrorTrap.enabled());
+            refresh();
+        });
+        addDrawableChild(ButtonWidget.builder(Text.literal("BOT CONTROL PANEL"), b ->
                 client.setScreen(new ScoutScreen(manager)))
                 .dimensions(left, height / 2 + 76, 250, 24).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("CLOSE"), b -> close())
