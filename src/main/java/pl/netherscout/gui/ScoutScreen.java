@@ -97,7 +97,7 @@ public final class ScoutScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        renderBackground(ctx, mouseX, mouseY, delta);
+        // Nie polegamy na rozmytym tle Screen: przy błędach renderowania tło nie może\n        // wyglądać jak pusty ekran. Rysujemy własne, czytelne przyciemnienie.\n        ctx.fill(0, 0, width, height, 0xB8000000);
         int l = left();
         int panelLeft = l - 10;
         int panelRight = l + 500;
