@@ -8,6 +8,7 @@ import net.minecraft.text.Text;
 import pl.netherscout.bot.BotClient;
 import pl.netherscout.bot.BotManager;
 import pl.netherscout.config.ConfigManager;
+import pl.netherscout.core.TunnelRadar;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
