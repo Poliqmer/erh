@@ -91,6 +91,14 @@ public final class BotManager {
         thread.execute(() -> bot.commands.submit(line));
     }
 
+    public void manualInput(BotClient bot, float forward, float strafe, boolean jump, boolean sprint) {
+        thread.execute(() -> bot.manualInput(forward, strafe, jump, sprint));
+    }
+
+    public void manualLook(BotClient bot, float yaw) {
+        thread.execute(() -> bot.manualLook(yaw));
+    }
+
     public void tpaNow(BotClient bot) {
         thread.execute(bot::tpa);
     }
