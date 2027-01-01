@@ -39,7 +39,7 @@ public final class ErrorTrap {
 
     private static ActionResult onUseBlock(PlayerEntity player, World world, Hand hand, BlockHitResult hit) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (!enabled || !world.isClient || hand != Hand.MAIN_HAND || player != client.player
+        if (!enabled || !world.isClient() || hand != Hand.MAIN_HAND || player != client.player
                 || client.player == null || phase != Phase.IDLE) return ActionResult.PASS;
 
         BlockPos placePos = hit.getBlockPos().offset(hit.getSide());
@@ -77,7 +77,7 @@ public final class ErrorTrap {
 
         switch (phase) {
             case PLACE_WATER -> {
-                client.player.getInventory().selectedSlot = waterSlot;
+                client.player.getInventory().setSelectedSlot(waterSlot);
                 client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, clickedFace);
                 client.player.swingHand(Hand.MAIN_HAND);
                 waitTicks = 0;
@@ -89,7 +89,7 @@ public final class ErrorTrap {
                 } else if (++waitTicks > 30) reset();
             }
             case PICK_UP_WATER -> {
-                client.player.getInventory().selectedSlot = bucketSlot;
+                client.player.getInventory().setSelectedSlot(bucketSlot);
                 BlockHitResult waterHit = new BlockHitResult(Vec3d.ofCenter(targetPos),
                         Direction.UP, targetPos, false);
                 client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, waterHit);
@@ -104,7 +104,7 @@ public final class ErrorTrap {
             }
             case PLACE_COBWEB -> {
                 if (client.world.getBlockState(targetPos).isAir()) {
-                    client.player.getInventory().selectedSlot = cobwebSlot;
+                    client.player.getInventory().setSelectedSlot(cobwebSlot);
                     client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, clickedFace);
                     client.player.swingHand(Hand.MAIN_HAND);
                 }
