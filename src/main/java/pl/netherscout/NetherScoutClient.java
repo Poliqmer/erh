@@ -13,6 +13,7 @@ import pl.netherscout.config.ConfigManager;
 import pl.netherscout.core.TunnelRadar;
 import pl.netherscout.core.FastPlace;
 import pl.netherscout.gui.ScoutScreen;
+import pl.netherscout.gui.FeatureScreen;
 
 public final class NetherScoutClient implements ClientModInitializer {
     @Override
@@ -27,7 +28,7 @@ public final class NetherScoutClient implements ClientModInitializer {
             TunnelRadar.tick(client);
             FastPlace.tick(client);
             while (open.wasPressed()) {
-                client.setScreen(new ScoutScreen(manager));
+                client.setScreen(new FeatureScreen(manager));
             }
         });
         WorldRenderEvents.END_MAIN.register(TunnelRadar::render);
