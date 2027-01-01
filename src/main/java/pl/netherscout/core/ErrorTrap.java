@@ -3,6 +3,7 @@ package pl.netherscout.core;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.fluid.Fluids;
+import net.minecraft.block.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.screen.slot.SlotActionType;
@@ -16,7 +17,7 @@ import net.minecraft.util.math.Vec3d;
 
 /** Client-side ERROR sequence using normal server-authoritative item interactions. */
 public final class ErrorTrap {
-    private enum Phase { IDLE, PLACE_WATER, WAIT_WATER, PICK_UP_WATER, WAIT_EMPTY, PLACE_COBWEB }
+    private enum Phase { IDLE, PLACE_WATER, WAIT_WATER, PICK_UP_WATER, WAIT_EMPTY, PLACE_COBWEB, WAIT_COBWEB }
     private static boolean enabled;
     private static Phase phase = Phase.IDLE;
     private static BlockHitResult clickedFace;
@@ -77,10 +78,18 @@ public final class ErrorTrap {
             }
             case PLACE_COBWEB -> {
                 if (client.world.getBlockState(targetPos).isAir()) {
-                    interactWithSlot(client, webHotbar, clickedFace);
+                    selectLocalSlot(client, webHotbar);
+                    client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, clickedFace);
                     client.player.swingHand(Hand.MAIN_HAND);
+                    waitTicks = 0;
+                    phase = Phase.WAIT_COBWEB;
+                } else {
+                    finish(client);
                 }
-                finish(client);
+            }
+            case WAIT_COBWEB -> {
+                if (client.world.getBlockState(targetPos).isOf(Blocks.COBWEB)) finish(client);
+                else if (++waitTicks > 30) finish(client);
             }
             case IDLE -> { }
         }
@@ -95,14 +104,14 @@ public final class ErrorTrap {
         if (water < 0 || web < 0) return false;
 
         originalSelected = client.player.getInventory().getSelectedSlot();
-        waterHotbar = water < 9 ? water : firstHotbarExcept(web < 9 ? web : -1);
-        webHotbar = web < 9 ? web : firstHotbarExcept(waterHotbar);
+        waterHotbar = water < 9 && water != originalSelected ? water : firstHotbarExcept(originalSelected, web < 9 ? web : -1);
+        webHotbar = web < 9 && web != originalSelected && web != waterHotbar ? web : firstHotbarExcept(originalSelected, waterHotbar);
         if (waterHotbar < 0 || webHotbar < 0 || waterHotbar == webHotbar) return false;
 
         waterSource = water;
         webSource = web;
-        waterMoved = water >= 9;
-        webMoved = web >= 9;
+        waterMoved = water != waterHotbar;
+        webMoved = web != webHotbar;
         if (waterMoved) swap(client, water, waterHotbar);
         if (webMoved) swap(client, web, webHotbar);
 
@@ -113,8 +122,8 @@ public final class ErrorTrap {
         return true;
     }
 
-    private static int firstHotbarExcept(int excluded) {
-        for (int i = 0; i < 9; i++) if (i != excluded) return i;
+    private static int firstHotbarExcept(int excludedA, int excludedB) {
+        for (int i = 0; i < 9; i++) if (i != excludedA && i != excludedB) return i;
         return -1;
     }
 
@@ -123,18 +132,9 @@ public final class ErrorTrap {
         return -1;
     }
 
-    /**
-     * Runs the interaction with the correct local item so Minecraft prediction and
-     * the server use the same stack. Restore the visible slot immediately afterwards.
-     */
-    private static void interactWithSlot(MinecraftClient client, int slot, BlockHitResult hit) {
-        int visibleSlot = client.player.getInventory().getSelectedSlot();
+    private static void selectLocalSlot(MinecraftClient client, int slot) {
         client.player.getInventory().setSelectedSlot(slot);
-        client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, hit);
-        client.player.getInventory().setSelectedSlot(visibleSlot);
-        if (client.getNetworkHandler() != null) {
-            client.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(visibleSlot));
-        }
+        if (client.getNetworkHandler() != null) client.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(slot));
     }
 
     private static void swap(MinecraftClient client, int inventorySlot, int hotbarButton) {
@@ -144,6 +144,7 @@ public final class ErrorTrap {
 
     private static void finish(MinecraftClient client) {
         if (client.player != null && client.interactionManager != null) {
+            client.player.getInventory().setSelectedSlot(originalSelected);
             if (webMoved) swap(client, webSource, webHotbar);
             if (waterMoved) swap(client, waterSource, waterHotbar);
             client.player.getInventory().setSelectedSlot(originalSelected);
