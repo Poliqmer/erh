@@ -181,7 +181,7 @@ public final class TunnelRadar {
                 if (target == client.player || !target.isAlive() || target.isSpectator()) continue;
                 if (client.player.squaredDistanceTo(target) > PLAYER_TRACER_RANGE_SQUARED) continue;
 
-                Vec3d targetCenter = target.getPos().add(0.0, target.getHeight() * 0.5, 0.0);
+                Vec3d targetCenter = target.getEntityPos().add(0.0, target.getHeight() * 0.5, 0.0);
                 GizmoDrawing.line(cameraPos, targetCenter, 0xFF35D9FF, 2.0f)
                         .ignoreOcclusion()
                         .withLifespan(1);
