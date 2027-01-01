@@ -93,10 +93,9 @@ public final class ErrorTrap {
 
         originalSelected = client.player.getInventory().getSelectedSlot();
         // Keep existing hotbar items in place; only move main-inventory items into unused hotbar slots.
-        waterHotbar = water < 9 ? water : firstFreeHotbar(client, -1);
-        if (waterHotbar < 0) return;
-        webHotbar = web < 9 ? web : firstFreeHotbar(client, waterHotbar);
-        if (webHotbar < 0 || (water < 9 && web == water)) return;
+        waterHotbar = water < 9 ? water : firstHotbarExcept(web < 9 ? web : -1);
+        webHotbar = web < 9 ? web : firstHotbarExcept(waterHotbar);
+        if (waterHotbar < 0 || webHotbar < 0 || waterHotbar == webHotbar) return;
 
         waterSource = water;
         webSource = web;
@@ -111,10 +110,8 @@ public final class ErrorTrap {
         phase = Phase.PLACE_WATER;
     }
 
-    private static int firstFreeHotbar(MinecraftClient client, int excluded) {
-        for (int i = 0; i < 9; i++) {
-            if (i != excluded && client.player.getInventory().getStack(i).isEmpty()) return i;
-        }
+    private static int firstHotbarExcept(int excluded) {
+        for (int i = 0; i < 9; i++) if (i != excluded) return i;
         return -1;
     }
 
