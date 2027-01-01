@@ -1,7 +1,6 @@
 package pl.netherscout.core;
 
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.BlockPos;
@@ -14,8 +13,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Wykrywa krótkie, regularne tunele 1x2 i oznacza ich boczne ściany.
- * Analiza obejmuje wyłącznie chunki załadowane po stronie klienta.
+ * Detects regular horizontal and descending 1x2 tunnels in client-loaded chunks.
  */
 public final class TunnelRadar {
     private static boolean enabled = false;
@@ -35,12 +33,12 @@ public final class TunnelRadar {
 
     public static void tick(MinecraftClient client) {
         if (!enabled || client.world == null || client.player == null) return;
-        if (++ticks % 10 != 0) return;
+        if (++ticks % 8 != 0) return;
 
         BlockPos origin = client.player.getBlockPos();
         Set<BlockPos> found = new HashSet<>();
         int radius = 16;
-        int minY = Math.max(client.world.getBottomY() + 1, origin.getY() - 10);
+        int minY = Math.max(client.world.getBottomY() + 2, origin.getY() - 16);
         int maxY = Math.min(client.world.getBottomY() + client.world.getHeight() - 3, origin.getY() + 10);
 
         for (int y = minY; y <= maxY; y++) {
@@ -49,17 +47,30 @@ public final class TunnelRadar {
                     if (Math.abs(x - origin.getX()) + Math.abs(z - origin.getZ()) > radius * 1.5) continue;
                     if (!air(client, x, y, z) || !air(client, x, y + 1, z)) continue;
 
-                    // Korytarz musi mieć trzy bloki długości, wysokość dwóch bloków
-                    // oraz regularne, pełne ściany, podłogę i sufit.
                     if (straightTunnel(client, x, y, z, 1, 0)) {
-                        addSideWalls(client, found, x, y, z, 1, 0);
-                        addSideWalls(client, found, x + 1, y, z, 1, 0);
-                        addSideWalls(client, found, x + 2, y, z, 1, 0);
+                        addStraightWalls(client, found, x, y, z, 1, 0);
                     }
                     if (straightTunnel(client, x, y, z, 0, 1)) {
-                        addSideWalls(client, found, x, y, z, 0, 1);
-                        addSideWalls(client, found, x, y, z + 1, 0, 1);
-                        addSideWalls(client, found, x, y, z + 2, 0, 1);
+                        addStraightWalls(client, found, x, y, z, 0, 1);
+                    }
+
+                    // Stair-like tunnels descending one block per horizontal step.
+                    if (descendingTunnel(client, x, y, z, 1, 0)) {
+                        addDescendingWalls(client, found, x, y, z, 1, 0);
+                    }
+                    if (descendingTunnel(client, x, y, z, -1, 0)) {
+                        addDescendingWalls(client, found, x, y, z, -1, 0);
+                    }
+                    if (descendingTunnel(client, x, y, z, 0, 1)) {
+                        addDescendingWalls(client, found, x, y, z, 0, 1);
+                    }
+                    if (descendingTunnel(client, x, y, z, 0, -1)) {
+                        addDescendingWalls(client, found, x, y, z, 0, -1);
+                    }
+
+                    // Vertical shafts are also treated as downward passages.
+                    if (verticalShaft(client, x, y, z)) {
+                        addShaftWalls(client, found, x, y, z);
                     }
                 }
             }
@@ -89,6 +100,38 @@ public final class TunnelRadar {
         return true;
     }
 
+    private static boolean descendingTunnel(MinecraftClient c, int x, int y, int z, int dx, int dz) {
+        for (int i = 0; i < 3; i++) {
+            int px = x + dx * i, py = y - i, pz = z + dz * i;
+            if (!air(c, px, py, pz) || !air(c, px, py + 1, pz)) return false;
+            if (!solid(c, px, py - 1, pz)) return false;
+            int sx = dz, sz = dx;
+            if (!solid(c, px + sx, py, pz + sz) || !solid(c, px + sx, py + 1, pz + sz)
+                    || !solid(c, px - sx, py, pz - sz) || !solid(c, px - sx, py + 1, pz - sz)) return false;
+        }
+        return true;
+    }
+
+    private static boolean verticalShaft(MinecraftClient c, int x, int y, int z) {
+        for (int i = 0; i < 3; i++) {
+            int py = y - i;
+            if (!air(c, x, py, z) || !air(c, x, py + 1, z)) return false;
+            if (!solid(c, x - 1, py, z) || !solid(c, x + 1, py, z)
+                    || !solid(c, x, py, z - 1) || !solid(c, x, py, z + 1)) return false;
+        }
+        return true;
+    }
+
+    private static void addStraightWalls(MinecraftClient c, Set<BlockPos> out,
+                                         int x, int y, int z, int dx, int dz) {
+        for (int i = 0; i < 3; i++) addSideWalls(c, out, x + dx * i, y, z + dz * i, dx, dz);
+    }
+
+    private static void addDescendingWalls(MinecraftClient c, Set<BlockPos> out,
+                                            int x, int y, int z, int dx, int dz) {
+        for (int i = 0; i < 3; i++) addSideWalls(c, out, x + dx * i, y - i, z + dz * i, dx, dz);
+    }
+
     private static void addSideWalls(MinecraftClient c, Set<BlockPos> out,
                                      int x, int y, int z, int dx, int dz) {
         int sx = dz, sz = dx;
@@ -99,6 +142,24 @@ public final class TunnelRadar {
         }
     }
 
+    private static void addShaftWalls(MinecraftClient c, Set<BlockPos> out, int x, int y, int z) {
+        for (int i = 0; i < 3; i++) {
+            int py = y - i;
+            addIfSolid(c, out, x - 1, py, z);
+            addIfSolid(c, out, x + 1, py, z);
+            addIfSolid(c, out, x, py, z - 1);
+            addIfSolid(c, out, x, py, z + 1);
+            addIfSolid(c, out, x - 1, py + 1, z);
+            addIfSolid(c, out, x + 1, py + 1, z);
+            addIfSolid(c, out, x, py + 1, z - 1);
+            addIfSolid(c, out, x, py + 1, z + 1);
+        }
+    }
+
+    private static void addIfSolid(MinecraftClient c, Set<BlockPos> out, int x, int y, int z) {
+        if (solid(c, x, y, z)) out.add(new BlockPos(x, y, z));
+    }
+
     public static void render(WorldRenderContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (!enabled || client.world == null || client.player == null || walls.isEmpty()) return;
@@ -106,12 +167,17 @@ public final class TunnelRadar {
 
         var camera = client.gameRenderer.getCamera().getCameraPos();
         MatrixStack matrices = context.matrices();
-        VertexConsumer lines = context.consumers().getBuffer(RenderLayers.lines());
+        // Translucent debug lines are used so the radar marks remain conspicuous
+        // when they overlap other translucent world geometry.
+        VertexConsumer lines = context.consumers().getBuffer(RenderLayers.linesTranslucent());
         matrices.push();
         matrices.translate(-camera.x, -camera.y, -camera.z);
         for (BlockPos pos : walls) {
+            // Bright outer magenta stroke plus a narrower near-white core.
             VertexRendering.drawOutline(matrices, lines, VoxelShapes.fullCube(),
-                    pos.getX(), pos.getY(), pos.getZ(), 0xCCB45CFF, 2.0f);
+                    pos.getX(), pos.getY(), pos.getZ(), 0xFFFF20E8, 4.0f);
+            VertexRendering.drawOutline(matrices, lines, VoxelShapes.fullCube(),
+                    pos.getX(), pos.getY(), pos.getZ(), 0xFFFFFFFF, 2.0f);
         }
         matrices.pop();
     }
