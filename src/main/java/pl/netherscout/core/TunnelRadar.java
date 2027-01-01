@@ -17,6 +17,8 @@ import java.util.Set;
  */
 public final class TunnelRadar {
     private static boolean enabled = false;
+    private static boolean tunnelsEnabled = true;
+    private static boolean tracersEnabled = true;
     private static int ticks;
     private static Set<BlockPos> walls = Set.of();
 
@@ -26,17 +28,21 @@ public final class TunnelRadar {
 
     private TunnelRadar() {}
 
-    public static boolean enabled() {
-        return enabled;
-    }
+    public static boolean enabled() { return enabled; }
+    public static boolean tunnelsEnabled() { return tunnelsEnabled; }
+    public static boolean tracersEnabled() { return tracersEnabled; }
+    public static void setTunnelsEnabled(boolean value) { tunnelsEnabled = value; }
+    public static void setTracersEnabled(boolean value) { tracersEnabled = value; }
 
     public static void toggle() {
         enabled = !enabled;
+        tunnelsEnabled = enabled;
+        tracersEnabled = enabled;
         if (!enabled) walls = Set.of();
     }
 
     public static void tick(MinecraftClient client) {
-        if (!enabled || client.world == null || client.player == null) return;
+        if (!enabled || !tunnelsEnabled || client.world == null || client.player == null) return;
         if (++ticks % 8 != 0) return;
 
         BlockPos origin = client.player.getBlockPos();
@@ -169,20 +175,20 @@ public final class TunnelRadar {
         // The 1.21.11 gizmo API exposes ignoreOcclusion(), which explicitly disables
         // occlusion for these debug primitives instead of relying on a custom layer.
         try (var ignored = client.worldRenderer.startDrawingGizmos()) {
-            for (BlockPos pos : walls) {
+            if (tunnelsEnabled) for (BlockPos pos : walls) {
                 GizmoDrawing.box(pos, TUNNEL_STYLE)
                         .ignoreOcclusion()
                         .withLifespan(1);
             }
 
             // Only entities already tracked by the client are available here.
-            for (PlayerEntity target : client.world.getPlayers()) {
+            if (tracersEnabled) for (PlayerEntity target : client.world.getPlayers()) {
                 if (target == client.player || !target.isAlive() || target.isSpectator()) continue;
                 if (client.player.squaredDistanceTo(target) > PLAYER_TRACER_RANGE_SQUARED) continue;
 
                 // Interpolate both endpoints using the render tick progress. Reading raw entity
                 // positions makes the line jump once per game tick, especially while jumping.
-                float tickDelta = context.tickCounter().getTickProgress(false);
+                float tickDelta = client.getRenderTickCounter().getTickProgress(false);
                 Vec3d localCenter = client.player.getLerpedPos(tickDelta)
                         .add(0.0, client.player.getHeight() * 0.5, 0.0);
                 Vec3d targetCenter = target.getLerpedPos(tickDelta)
