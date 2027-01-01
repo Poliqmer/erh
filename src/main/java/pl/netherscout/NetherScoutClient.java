@@ -11,6 +11,7 @@ import org.lwjgl.glfw.GLFW;
 import pl.netherscout.bot.BotManager;
 import pl.netherscout.config.ConfigManager;
 import pl.netherscout.core.TunnelRadar;
+import pl.netherscout.core.FastPlace;
 import pl.netherscout.gui.ScoutScreen;
 
 public final class NetherScoutClient implements ClientModInitializer {
@@ -24,6 +25,7 @@ public final class NetherScoutClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (radar.wasPressed()) TunnelRadar.toggle();
             TunnelRadar.tick(client);
+            FastPlace.tick(client);
             while (open.wasPressed()) {
                 client.setScreen(new ScoutScreen(manager));
             }
