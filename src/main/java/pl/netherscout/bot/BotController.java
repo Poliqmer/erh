@@ -36,6 +36,8 @@ final class BotController {
         replanDelay = 20;
     }
 
+    void setManualYaw(float yaw) { walker.yaw = yaw; }
+
     void setManualInput(float forward, float strafe, boolean jump, boolean sprint) {
         manual = forward != 0 || strafe != 0 || jump;
         manualForward = forward;
