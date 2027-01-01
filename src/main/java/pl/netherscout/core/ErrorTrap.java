@@ -54,8 +54,7 @@ public final class ErrorTrap {
 
         switch (phase) {
             case PLACE_WATER -> {
-                selectServerSlot(client, waterHotbar);
-                client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, clickedFace);
+                interactWithSlot(client, waterHotbar, clickedFace);
                 client.player.swingHand(Hand.MAIN_HAND);
                 waitTicks = 0;
                 phase = Phase.WAIT_WATER;
@@ -65,9 +64,8 @@ public final class ErrorTrap {
                 else if (++waitTicks > 30) finish(client);
             }
             case PICK_UP_WATER -> {
-                selectServerSlot(client, waterHotbar);
                 BlockHitResult waterHit = new BlockHitResult(Vec3d.ofCenter(targetPos).add(0.0, 0.5, 0.0), Direction.UP, targetPos, false);
-                client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, waterHit);
+                interactWithSlot(client, waterHotbar, waterHit);
                 client.player.swingHand(Hand.MAIN_HAND);
                 waitTicks = 0;
                 phase = Phase.WAIT_EMPTY;
@@ -78,8 +76,7 @@ public final class ErrorTrap {
             }
             case PLACE_COBWEB -> {
                 if (client.world.getBlockState(targetPos).isAir()) {
-                    selectServerSlot(client, webHotbar);
-                    client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, clickedFace);
+                    interactWithSlot(client, webHotbar, clickedFace);
                     client.player.swingHand(Hand.MAIN_HAND);
                 }
                 finish(client);
@@ -125,10 +122,17 @@ public final class ErrorTrap {
         return -1;
     }
 
-    /** Changes the server-side selected hotbar slot without changing the locally rendered held item. */
-    private static void selectServerSlot(MinecraftClient client, int slot) {
+    /**
+     * Runs the interaction with the correct local item so Minecraft prediction and
+     * the server use the same stack. Restore the visible slot immediately afterwards.
+     */
+    private static void interactWithSlot(MinecraftClient client, int slot, BlockHitResult hit) {
+        int visibleSlot = client.player.getInventory().getSelectedSlot();
+        client.player.getInventory().setSelectedSlot(slot);
+        client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, hit);
+        client.player.getInventory().setSelectedSlot(visibleSlot);
         if (client.getNetworkHandler() != null) {
-            client.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(slot));
+            client.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(visibleSlot));
         }
     }
 
@@ -141,7 +145,10 @@ public final class ErrorTrap {
         if (client.player != null && client.interactionManager != null) {
             if (webMoved) swap(client, webSource, webHotbar);
             if (waterMoved) swap(client, waterSource, waterHotbar);
-            selectServerSlot(client, originalSelected);
+            client.player.getInventory().setSelectedSlot(originalSelected);
+            if (client.getNetworkHandler() != null) {
+                client.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(originalSelected));
+            }
         }
         reset();
     }
