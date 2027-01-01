@@ -40,7 +40,8 @@ public final class ErrorTrap {
                     || client.currentScreen != null || client.interactionManager == null) {
                 return ActionResult.PASS;
             }
-            if (phase != Phase.IDLE) return ActionResult.SUCCESS;
+            // Do not swallow subsequent vanilla clicks while the automatic sequence is waiting.
+            if (phase != Phase.IDLE) return ActionResult.PASS;
             return begin(client, hit) ? ActionResult.SUCCESS : ActionResult.PASS;
         });
     }
