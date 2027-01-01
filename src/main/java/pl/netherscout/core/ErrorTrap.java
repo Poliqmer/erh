@@ -1,17 +1,19 @@
 package pl.netherscout.core;
 
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 
-/** Client-side ERROR sequence using the normal server-authoritative item interactions. */
+/** Client-side ERROR sequence using normal server-authoritative item interactions. */
 public final class ErrorTrap {
     private enum Phase { IDLE, PLACE_WATER, WAIT_WATER, PICK_UP_WATER, WAIT_EMPTY, PLACE_COBWEB }
     private static boolean enabled;
@@ -29,21 +31,24 @@ public final class ErrorTrap {
         if (!value) reset();
     }
 
-    /** Called once per client tick; polling the use key avoids relying on callback cancellation order. */
-    public static void register() { }
+    /** Intercept the actual block-use callback; vanilla may consume key presses before END_CLIENT_TICK. */
+    public static void register() {
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            MinecraftClient client = MinecraftClient.getInstance();
+            if (!enabled || !world.isClient() || hand != Hand.MAIN_HAND || player != client.player
+                    || client.currentScreen != null || client.interactionManager == null) {
+                return ActionResult.PASS;
+            }
+            if (phase != Phase.IDLE) return ActionResult.SUCCESS;
+            return begin(client, hit) ? ActionResult.SUCCESS : ActionResult.PASS;
+        });
+    }
 
     public static void tick(MinecraftClient client) {
         if (!enabled || client.player == null || client.world == null || client.interactionManager == null
                 || client.currentScreen != null) {
             if (phase != Phase.IDLE) reset();
             return;
-        }
-
-        // Consume the actual queued right-click press. This works with any held item,
-        // including swords, instead of depending on the held-use state after vanilla input handling.
-        boolean usePressed = client.options.useKey.wasPressed();
-        if (phase == Phase.IDLE && usePressed && client.crosshairTarget instanceof BlockHitResult hit) {
-            begin(client, hit);
         }
 
         switch (phase) {
@@ -82,19 +87,18 @@ public final class ErrorTrap {
         }
     }
 
-    private static void begin(MinecraftClient client, BlockHitResult hit) {
+    private static boolean begin(MinecraftClient client, BlockHitResult hit) {
         BlockPos placePos = hit.getBlockPos().offset(hit.getSide());
-        if (!client.world.getBlockState(placePos).isAir()) return;
+        if (!client.world.getBlockState(placePos).isAir()) return false;
 
         int water = findSlot(client, Items.WATER_BUCKET);
         int web = findSlot(client, Items.COBWEB);
-        if (water < 0 || web < 0) return;
+        if (water < 0 || web < 0) return false;
 
         originalSelected = client.player.getInventory().getSelectedSlot();
-        // Keep existing hotbar items in place; only move main-inventory items into unused hotbar slots.
         waterHotbar = water < 9 ? water : firstHotbarExcept(web < 9 ? web : -1);
         webHotbar = web < 9 ? web : firstHotbarExcept(waterHotbar);
-        if (waterHotbar < 0 || webHotbar < 0 || waterHotbar == webHotbar) return;
+        if (waterHotbar < 0 || webHotbar < 0 || waterHotbar == webHotbar) return false;
 
         waterSource = water;
         webSource = web;
@@ -107,6 +111,7 @@ public final class ErrorTrap {
         targetPos = placePos;
         waitTicks = 0;
         phase = Phase.PLACE_WATER;
+        return true;
     }
 
     private static int firstHotbarExcept(int excluded) {
