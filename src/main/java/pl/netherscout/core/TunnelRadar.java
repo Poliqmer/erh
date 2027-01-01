@@ -5,7 +5,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.NetherScoutSeeThroughLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexRendering;
 
@@ -169,7 +169,7 @@ public final class TunnelRadar {
         MatrixStack matrices = context.matrices();
         // Translucent debug lines are used so the radar marks remain conspicuous
         // when they overlap other translucent world geometry.
-        VertexConsumer lines = context.consumers().getBuffer(RenderLayers.linesTranslucent());
+        VertexConsumer lines = context.consumers().getBuffer(NetherScoutSeeThroughLayer.get());
         matrices.push();
         matrices.translate(-camera.x, -camera.y, -camera.z);
         for (BlockPos pos : walls) {
