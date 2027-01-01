@@ -44,12 +44,12 @@ public final class ScoutScreen extends Screen {
         button(l + 176, 84, 116, "Auto-chód: " + onOff(s.autoWalk), b -> {
             s.autoWalk = !s.autoWalk;
             manager.config.save();
-            clearAndInit();
+            rebuildButtons();
         });
         button(l + 298, 84, 92, "Jedzenie: " + onOff(s.autoEat), b -> {
             s.autoEat = !s.autoEat;
             manager.config.save();
-            clearAndInit();
+            rebuildButtons();
         });
         button(l + 396, 84, 94, "Mapa", b -> client.setScreen(new MapScreen(manager, this)));
 
@@ -57,7 +57,7 @@ public final class ScoutScreen extends Screen {
             int y = TOP + bot.index * 29;
             button(l + 300, y - 2, 48, bot.patrolling() ? "PAUZA" : "CHÓD", b -> {
                 manager.togglePatrol(bot);
-                clearAndInit();
+                rebuildButtons();
             });
             button(l + 352, y - 2, 42, "START", b -> manager.start(bot));
             button(l + 398, y - 2, 38, "STOP", b -> manager.stop(bot));
@@ -65,7 +65,7 @@ public final class ScoutScreen extends Screen {
         }
     }
 
-    private void clearAndInit() {
+    private void rebuildButtons() {
         clearChildren();
         init();
     }
