@@ -16,6 +16,9 @@ final class BotController {
     private final PathWalker walker = new PathWalker();
     private final PatrolManager patrol = new PatrolManager();
     private int replanDelay, failures;
+    private volatile boolean manual;
+    private volatile float manualForward, manualStrafe;
+    private volatile boolean manualJump, manualSprint;
 
     BotController(BotClient bot) {
         this.bot = bot;
@@ -33,16 +36,34 @@ final class BotController {
         replanDelay = 20;
     }
 
+    void setManualInput(float forward, float strafe, boolean jump, boolean sprint) {
+        manual = forward != 0 || strafe != 0 || jump;
+        manualForward = forward;
+        manualStrafe = strafe;
+        manualJump = jump;
+        manualSprint = sprint;
+        if (manual) walker.stop();
+    }
+
     void tick(WorldModel world) {
         if (!patrol.hasCenter()) {
             patrol.setCenter(physics.x, physics.z, bot.index, bot.settings().radius);
         }
-        if (!bot.settings().autoWalk || bot.food.busy() || !bot.patrolling) {
+        if (manual) {
             walker.stop();
-        } else if (walker.idle() && physics.onGround && --replanDelay <= 0) {
-            plan(world);
+            double speed = Physics.WALK_SPEED * (manualSprint ? 1.3 : 1.0);
+            double yaw = Math.toRadians(walker.yaw);
+            double dx = (-Math.sin(yaw) * manualForward + Math.cos(yaw) * manualStrafe) * speed;
+            double dz = ( Math.cos(yaw) * manualForward + Math.sin(yaw) * manualStrafe) * speed;
+            physics.tick(world, dx, dz, manualJump);
+        } else {
+            if (!bot.settings().autoWalk || bot.food.busy() || !bot.patrolling) {
+                walker.stop();
+            } else if (walker.idle() && physics.onGround && --replanDelay <= 0) {
+                plan(world);
+            }
+            walker.tick(world, physics);
         }
-        walker.tick(world, physics);
         bot.send(new ServerboundMovePlayerPosRotPacket(physics.onGround, physics.collided,
                 physics.x, physics.y, physics.z, walker.yaw, 0f));
         bot.send(ServerboundClientTickEndPacket.INSTANCE);
