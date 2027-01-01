@@ -56,7 +56,8 @@ public final class ErrorTrap {
 
         switch (phase) {
             case PLACE_WATER -> {
-                interactWithSlot(client, waterHotbar, clickedFace);
+                selectLocalSlot(client, waterHotbar);
+                client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, clickedFace);
                 client.player.swingHand(Hand.MAIN_HAND);
                 waitTicks = 0;
                 phase = Phase.WAIT_WATER;
@@ -67,7 +68,8 @@ public final class ErrorTrap {
             }
             case PICK_UP_WATER -> {
                 BlockHitResult waterHit = new BlockHitResult(Vec3d.ofCenter(targetPos).add(0.0, 0.5, 0.0), Direction.UP, targetPos, false);
-                interactWithSlot(client, waterHotbar, waterHit);
+                selectLocalSlot(client, waterHotbar);
+                client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, waterHit);
                 client.player.swingHand(Hand.MAIN_HAND);
                 waitTicks = 0;
                 phase = Phase.WAIT_EMPTY;
