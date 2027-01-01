@@ -61,7 +61,7 @@ public final class ScoutScreen extends Screen {
             });
             button(l + 352, y - 2, 42, "START", b -> manager.start(bot));
             button(l + 398, y - 2, 38, "STOP", b -> manager.stop(bot));
-            button(l + 440, y - 2, 50, "Konsola", b -> client.setScreen(new ConsoleScreen(manager, bot, this)));
+            button(l + 440, y - 2, 50, "STER", b -> client.setScreen(new BotViewScreen(manager, bot, this)));
         }
     }
 
