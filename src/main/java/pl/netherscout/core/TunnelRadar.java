@@ -31,8 +31,8 @@ public final class TunnelRadar {
     public static boolean enabled() { return enabled; }
     public static boolean tunnelsEnabled() { return tunnelsEnabled; }
     public static boolean tracersEnabled() { return tracersEnabled; }
-    public static void setTunnelsEnabled(boolean value) { tunnelsEnabled = value; }
-    public static void setTracersEnabled(boolean value) { tracersEnabled = value; }
+    public static void setTunnelsEnabled(boolean value) { tunnelsEnabled = value; enabled = tunnelsEnabled || tracersEnabled; }
+    public static void setTracersEnabled(boolean value) { tracersEnabled = value; enabled = tunnelsEnabled || tracersEnabled; }
 
     public static void toggle() {
         enabled = !enabled;
