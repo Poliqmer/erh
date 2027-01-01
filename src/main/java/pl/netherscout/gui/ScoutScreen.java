@@ -11,10 +11,11 @@ import pl.netherscout.config.ConfigManager;
 
 import java.util.function.IntConsumer;
 
-/** Główny panel: ustawienia i lista sześciu botów. */
+/** Główny panel NetherScout. */
 public final class ScoutScreen extends Screen {
-    private static final int ROW = 24, TOP = 104;
+    private static final int TOP = 116;
     private final BotManager manager;
+    private long openedAt;
 
     public ScoutScreen(BotManager manager) {
         super(Text.literal("NetherScout"));
@@ -22,45 +23,54 @@ public final class ScoutScreen extends Screen {
     }
 
     private int left() {
-        return Math.max(4, width / 2 - 230);
+        return Math.max(8, width / 2 - 245);
     }
 
     @Override
     protected void init() {
+        openedAt = System.currentTimeMillis();
         ConfigManager.Settings s = manager.settings();
         int l = left();
 
-        field(l + 45, 20, 150, s.server, 128, v -> s.server = v.strip());
-        number(l + 245, 20, 45, s.radius, 16, 5000, v -> s.radius = v);
-        number(l + 355, 20, 40, s.preferredY, 0, 255, v -> s.preferredY = v);
-        field(l + 45, 44, 100, s.kitCommand, 64, v -> s.kitCommand = v.strip().replaceFirst("^/", ""));
-        number(l + 245, 44, 45, s.hungerThreshold, 1, 19, v -> s.hungerThreshold = v);
-        field(l + 355, 44, 100, s.joinCommand, 128, v -> s.joinCommand = v.strip().replaceFirst("^/", ""));
+        field(l + 54, 31, 160, s.server, 128, v -> s.server = v.strip());
+        number(l + 278, 31, 52, s.radius, 16, 5000, v -> s.radius = v);
+        number(l + 385, 31, 48, s.preferredY, 0, 255, v -> s.preferredY = v);
+        field(l + 54, 57, 110, s.kitCommand, 64, v -> s.kitCommand = v.strip().replaceFirst("^/", ""));
+        number(l + 278, 57, 52, s.hungerThreshold, 1, 19, v -> s.hungerThreshold = v);
+        field(l + 385, 57, 105, s.joinCommand, 128, v -> s.joinCommand = v.strip().replaceFirst("^/", ""));
 
-        button(l, 70, 74, "START ALL", b -> manager.startAll());
-        button(l + 78, 70, 74, "STOP ALL", b -> manager.stopAll());
-        button(l + 156, 70, 100, "Auto jedzenie: " + onOff(s.autoEat), b -> {
+        button(l, 84, 82, "START ALL", b -> manager.startAll());
+        button(l + 88, 84, 82, "STOP ALL", b -> manager.stopAll());
+        button(l + 176, 84, 116, "Auto-chód: " + onOff(s.autoWalk), b -> {
+            s.autoWalk = !s.autoWalk;
+            manager.config.save();
+            clearAndInit();
+        });
+        button(l + 298, 84, 92, "Jedzenie: " + onOff(s.autoEat), b -> {
             s.autoEat = !s.autoEat;
             manager.config.save();
             clearAndInit();
         });
-        button(l + 260, 70, 100, "TPA: " + onOff(s.tpaEnabled), b -> {
-            manager.setTpaEnabled(!s.tpaEnabled);
-            clearAndInit();
-        });
-        button(l + 364, 70, 91, "Mapa", b -> client.setScreen(new MapScreen(manager, this)));
+        button(l + 396, 84, 94, "Mapa", b -> client.setScreen(new MapScreen(manager, this)));
 
         for (BotClient bot : manager.bots()) {
-            int y = TOP + bot.index * ROW;
-            button(l + 335, y, 38, "START", b -> manager.start(bot));
-            button(l + 375, y, 34, "STOP", b -> manager.stop(bot));
-            button(l + 411, y, 44, "Konsola", b -> client.setScreen(new ConsoleScreen(manager, bot, this)));
+            int y = TOP + bot.index * 29;
+            button(l + 300, y - 2, 48, bot.patrolling() ? "PAUZA" : "CHÓD", b -> {
+                manager.togglePatrol(bot);
+                clearAndInit();
+            });
+            button(l + 352, y - 2, 42, "START", b -> manager.start(bot));
+            button(l + 398, y - 2, 38, "STOP", b -> manager.stop(bot));
+            button(l + 440, y - 2, 50, "Konsola", b -> client.setScreen(new ConsoleScreen(manager, bot, this)));
         }
     }
 
-    private static String onOff(boolean b) {
-        return b ? "WŁ" : "WYŁ";
+    private void clearAndInit() {
+        clearChildren();
+        init();
     }
+
+    private static String onOff(boolean b) { return b ? "WŁ" : "WYŁ"; }
 
     private void button(int x, int y, int w, String label, ButtonWidget.PressAction action) {
         addDrawableChild(ButtonWidget.builder(Text.literal(label), action).dimensions(x, y, w, 20).build());
@@ -80,44 +90,68 @@ public final class ScoutScreen extends Screen {
                 int v = Integer.parseInt(text.strip());
                 if (v >= min && v <= max) change.accept(v);
             } catch (NumberFormatException ignored) {
-                // w trakcie pisania pole może być puste
+                // Pole może być chwilowo puste podczas edycji.
             }
         });
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        super.render(ctx, mouseX, mouseY, delta);
+        renderBackground(ctx, mouseX, mouseY, delta);
         int l = left();
-        ctx.drawCenteredTextWithShadow(textRenderer, "NetherScout", width / 2, 6, 0xFFFF7A45);
-        label(ctx, "Serwer", l, 25);
-        label(ctx, "Promień", l + 200, 25);
-        label(ctx, "Wys. Y", l + 300, 25);
-        label(ctx, "/kit", l, 49);
-        label(ctx, "Jedz przy", l + 192, 49);
-        label(ctx, "Po wejściu", l + 296, 49);
+        int panelLeft = l - 10;
+        int panelRight = l + 500;
+        int panelBottom = TOP + 6 * 29 + 10;
+
+        // Ciemny panel z warstwami imitującymi zaokrąglone narożniki.
+        ctx.fill(panelLeft + 5, 2, panelRight - 5, panelBottom, 0xE9141822);
+        ctx.fill(panelLeft, 7, panelRight, panelBottom - 5, 0xE9141822);
+        ctx.fill(panelLeft + 2, 4, panelRight - 2, panelBottom - 2, 0xE9141822);
+        ctx.fill(panelLeft + 8, 8, panelRight - 8, 10, 0xFFFC7548);
+
+        // Delikatne, powolne cząsteczki w tle panelu.
+        long now = System.currentTimeMillis() - openedAt;
+        for (int i = 0; i < 22; i++) {
+            double phase = i * 2.399 + now * (0.00015 + (i % 3) * 0.00004);
+            int px = panelLeft + 12 + Math.floorMod((int) (i * 47 + now / (35 + i % 5)), Math.max(1, panelRight - panelLeft - 24));
+            int py = 14 + (int) ((Math.sin(phase) * 0.5 + 0.5) * (panelBottom - 24));
+            ctx.fill(px, py, px + 2, py + 2, 0x557FB9D8);
+        }
+
+        ctx.drawCenteredTextWithShadow(textRenderer, "NETHER SCOUT", width / 2, 12, 0xFFFF895E);
+        ctx.drawCenteredTextWithShadow(textRenderer, "6 niezależnych jednostek patrolowych", width / 2, 22, 0xFFB7C2D0);
+        label(ctx, "Serwer", l, 36);
+        label(ctx, "Promień", l + 222, 36);
+        label(ctx, "Wys. Y", l + 340, 36);
+        label(ctx, "/kit", l, 62);
+        label(ctx, "Jedz przy", l + 222, 62);
+        label(ctx, "Po wejściu", l + 340, 62);
 
         for (BotClient bot : manager.bots()) {
-            int y = TOP + bot.index * ROW;
+            int y = TOP + bot.index * 29;
             int color = switch (bot.status()) {
-                case ONLINE -> 0xFF55FF55;
-                case CONNECTING -> 0xFFFFFF55;
-                case DEAD -> 0xFFFF5555;
-                case OFFLINE -> 0xFFAAAAAA;
+                case ONLINE -> 0xFF55E6A5;
+                case CONNECTING -> 0xFFFFD166;
+                case DEAD -> 0xFFFF657A;
+                case OFFLINE -> 0xFF8A96A8;
             };
-            ctx.fill(l, y + 2, l + 4, y + 18, MapScreen.color(bot.index));
-            ctx.drawTextWithShadow(textRenderer, bot.nick(), l + 8, y + 1, 0xFFFFFFFF);
-            ctx.drawTextWithShadow(textRenderer, bot.status().name(), l + 112, y + 1, color);
+            ctx.fill(l, y - 1, l + 2, y + 23, MapScreen.color(bot.index));
+            ctx.fill(l + 8, y + 2, l + 11, y + 5, color);
+            ctx.drawTextWithShadow(textRenderer, bot.nick(), l + 17, y, 0xFFF2F5FA);
+            ctx.drawTextWithShadow(textRenderer, bot.status().name(), l + 112, y, color);
             ctx.drawTextWithShadow(textRenderer, String.format("HP %.0f  Głód %d", bot.health(), bot.food()),
-                    l + 185, y + 1, 0xFFFFFFFF);
+                    l + 190, y, 0xFFD4DCE7);
             ctx.drawTextWithShadow(textRenderer,
-                    String.format("XYZ %.0f %.0f %.0f  %s", bot.x(), bot.y(), bot.z(), bot.dimension()),
-                    l + 8, y + 11, 0xFFBBBBBB);
+                    String.format("XYZ %.0f %.0f %.0f", bot.x(), bot.y(), bot.z()),
+                    l + 17, y + 12, 0xFF8D9BAD);
+            ctx.drawTextWithShadow(textRenderer, bot.patrolling() ? "PATROL" : "PAUZA",
+                    l + 235, y + 12, bot.patrolling() ? 0xFF71D6B0 : 0xFFFFC56E);
         }
+        super.render(ctx, mouseX, mouseY, delta);
     }
 
     private void label(DrawContext ctx, String text, int x, int y) {
-        ctx.drawTextWithShadow(textRenderer, text, x, y, 0xFFCCCCCC);
+        ctx.drawTextWithShadow(textRenderer, text, x, y, 0xFFB9C5D4);
     }
 
     @Override
